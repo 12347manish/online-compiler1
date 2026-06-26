@@ -1,34 +1,23 @@
-const mongoose = require("mongoose");
+const jobs = new Map();
+let idCounter = 1;
 
-const JobSchema = mongoose.Schema({
-  language: {
-    type: String,
-    required: true,
-    enum: ["cpp", "py"],
-  },
-  filepath: {
-    type: String,
-    required: true,
-  },
-  submittedAt: {
-    type: Date,
-    default: Date.now,
-  },
-  startedAt: {
-    type: Date,
-  },
-  completedAt: {
-    type: Date,
-  },
-  status: {
-    type: String,
-    default: "pending",
-    enum: ["pending", "success", "error"],
-  },
-  output: {
-    type: String,
-  },
-});
+class Job {
+  constructor({ language, filepath }) {
+    this._id = String(idCounter++);
+    this.language = language;
+    this.filepath = filepath;
+    this.submittedAt = new Date();
+    this.status = "pending";
+  }
 
-// default export
-module.exports = mongoose.model("job", JobSchema);
+  async save() {
+    jobs.set(this._id, this);
+    return this;
+  }
+
+  static async findById(id) {
+    return jobs.get(String(id)) || null;
+  }
+}
+
+module.exports = Job;

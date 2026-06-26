@@ -1,0 +1,27 @@
+name: Deploy Client to Vercel
+
+on:
+  push:
+    branches: [ main ]
+
+jobs:
+  vercel-deploy:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Use Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: '16'
+
+      - name: Install Vercel CLI
+        run: npm install -g vercel
+
+      - name: Deploy `client` to Vercel
+        env:
+          VERCEL_TOKEN: ${{ secrets.VERCEL_TOKEN }}
+        run: |
+          cd client
+          # Non-interactive production deploy (requires VERCEL_TOKEN secret)
+          vercel --prod --confirm --token $VERCEL_TOKEN

@@ -1,0 +1,61 @@
+name: Create DigitalOcean App Platform App
+
+on:
+  workflow_dispatch:
+
+jobs:
+  create-app:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Install jq
+        run: sudo apt-get update && sudo apt-get install -y jq curl
+
+      - name: Create App spec and call DigitalOcean API
+        env:
+          DO_API_TOKEN: ${{ secrets.DO_API_TOKEN }}
+          DOCR_REGISTRY: ${{ secrets.DOCR_REGISTRY }}
+        run: |
+          if [ -z "$DO_API_TOKEN" ] || [ -z "$DOCR_REGISTRY" ]; then
+            echo "DO_API_TOKEN and DOCR_REGISTRY secrets are required. Add them in repo Settings -> Secrets.";
+            exit 1;
+          fi
+
+          cat > app_spec.json <<EOF
+{
+  "spec": {
+    "name": "online-compiler-backend",
+    "services": [
+      {
+        "name": "backend",
+        "image": {
+          "registry_type": "DOCR",
+          "registry": "registry.digitalocean.com",
+          "repository": "${DOCR_REGISTRY}/online-compiler-backend",
+          "tag": "latest"
+        },
+        "run_command": "node index.js",
+        "instance_size_slug": "basic-xxs",
+        "instance_count": 1,
+        "http_port": 5000
+      }
+    ]
+  }
+}
+EOF
+
+          echo "Creating DigitalOcean App..."
+          resp=$(curl -s -X POST "https://api.digitalocean.com/v2/apps" \
+            -H "Authorization: Bearer $DO_API_TOKEN" \
+            -H "Content-Type: application/json" \
+            -d @app_spec.json)
+
+          echo "$resp" | jq .
+
+          app_id=$(echo "$resp" | jq -r '.app.id // empty')
+          if [ -n "$app_id" ]; then
+            echo "App created with ID: $app_id"
+            echo "Copy this App ID and add it as the repository secret DO_APP_ID for automated deployments."
+          else
+            echo "Failed to create app. Review output above for error details.";
+            exit 1;
+          fi
